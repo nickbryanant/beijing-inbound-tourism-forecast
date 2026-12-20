@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bjtourism"
+version = "1.0.0"
+description = "Forecasting inbound visitors to Beijing from the official monthly reports"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas>=2.0", "statsmodels>=0.14", "matplotlib", "scipy"]
+
+[project.optional-dependencies]
+dev = ["pytest", "jupyter", "jupytext", "nbclient", "ipykernel"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

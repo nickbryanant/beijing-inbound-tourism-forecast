@@ -1,114 +1,133 @@
 # Beijing inbound tourism forecast (SARIMA)
 
-Forecasting the number of inbound (foreign, Hong Kong, Macao and Taiwan) visitors to
-Beijing from the official monthly statistics, with an honest evaluation against what
-actually happened.
+Forecasting how many inbound visitors (foreign, Hong Kong, Macao and Taiwan)
+come to Beijing each month, using the official monthly statistics.
 
-This started as a competition project, *Destination Tourist Arrivals Prediction Model*
-(team 携手共进步, **Best Presentation** award). The original notebook is kept in
-[`original/`](original). This version rebuilds the data from the source, fixes the
-modelling mistakes, and tests the forecasts out of sample.
+This started as a competition project, *Destination Tourist Arrivals Prediction
+Model* (team 携手共进步), which won Best Presentation. Looking back at it later,
+a lot of it was wrong: the data cleaning, the seasonality, and especially the
+way it was evaluated. So this repo rebuilds the data from the source, fixes
+the model, and checks the forecasts against what actually happened in 2025 and
+2026. The original notebook is still in [`original/`](original).
 
 ![History](reports/figures/history.png)
 
 ## Results
 
-The model is **SARIMA(1,1,0)(0,1,0) with an 11-period season**, fitted to log visitors per
-day, with the COVID years (2020–2023) treated as missing values. The order was chosen by AIC
-using data up to December 2024 only.
+The model is SARIMA(1,1,0)(0,1,0) with an 11-period season (explained below),
+fitted on log visitors per day. The COVID years (2020-2023) are treated as
+missing data. The model order was picked by AIC using only data up to
+December 2024.
 
-| Out-of-sample check | SARIMA | Seasonal naive | Original method |
+Average error per period (MAPE):
+
+| Test | SARIMA | Same as last year | Original model |
 |---|---:|---:|---:|
-| 2025, forecast at the end of 2024 (11 periods) | **8.7%** MAPE | 28.2% | 25.4% |
-| Jan–Oct 2026, forecast at the end of 2025 (9 periods, untouched test) | **7.6%** | 24.5% | – |
-| Rolling origin, Dec 2024 – Sep 2026, 1–11 periods ahead (165 forecasts) | **8.5%** | 24.8% | – |
+| Forecast 2025 from the end of 2024 | 8.7% | 28.2% | 25.4% |
+| Forecast Jan-Oct 2026 from the end of 2025 | 7.6% | 24.5% | - |
+| Rolling forecasts, Dec 2024 - Sep 2026, 1-11 periods ahead | 8.5% | 24.8% | - |
 
-In the rolling backtest 90% of outcomes fell inside the SARIMA 95% interval (75% inside the
-80% interval), so the intervals are slightly too narrow. A structural model (local linear
-trend + seasonal) was tried as a check: 10.5% in the rolling backtest.
+The 2026 test wasn't used for any tuning. In the rolling test, 90% of the
+actual values landed inside the 95% interval, so the intervals are a bit too
+narrow. A structural model (local linear trend + seasonal) was also tried and
+got 10.5% in the rolling test.
 
 ![2025 validation](reports/figures/validation_2025.png)
 
-**What happened to the original forecast?** The competition model forecast 4.40 million
-visitors for 2025. The official figure is **5.48 million**: the forecast was 20% short, with
-a 25% average monthly error. The accuracy it reported (MAE 7.4% of the mean on the slides,
-21.7% in the notebook) compared the forecast with the last 12 observed values – data the
-model had been trained on.
+How did the original competition forecast do? It said 4.40 million visitors
+for 2025. The official number is 5.48 million, so it was about 20% too low,
+with an average monthly error of 25%. The accuracy we reported back then
+(MAE 7.4% of the mean on the slides, 21.7% in the notebook) compared the
+forecast with the last 12 months of data, which the model had already been
+trained on, so it didn't mean much.
 
 ### Forecast to December 2027
 
 ![Forecast](reports/figures/forecast.png)
 
-Median forecasts with 80% and 95% intervals are in [`reports/forecast.csv`](reports/forecast.csv).
-The model carries the recent growth rate forward: it puts 2027 at about 9.3 million, up
-from 5.5 million in 2025. Growth since 2024 has come with China's wider visa-free entry
-rules, so the forecast is only as good as the assumption that nothing changes there.
+The numbers (median with 80% and 95% intervals) are in
+[`reports/forecast.csv`](reports/forecast.csv). The model basically assumes the
+recent growth keeps going, which puts 2027 at about 9.3 million (2025 was
+5.5 million). A lot of that growth came with China's visa-free entry
+policies, so if those change, the forecast won't hold.
 
 ## Data
 
-**Source:** Beijing Municipal Bureau of Culture and Tourism (北京市文化和旅游局), monthly tables
-of inbound visitors, <https://whlyj.beijing.gov.cn/zwgk/zxgs/tjxx/> (current year) and
-`…/tjxx/history/<year>/` (archive).
+Source: Beijing Municipal Bureau of Culture and Tourism (北京市文化和旅游局),
+monthly inbound visitor tables, <https://whlyj.beijing.gov.cn/zwgk/zxgs/tjxx/>
+(current year) and `.../tjxx/history/<year>/` (older years).
 
-| File | Contents |
-|---|---|
-| [`data/raw/reports.csv`](data/raw/reports.csv) | One row per published page (January 2015 – October 2026): the 合计 (total) row as printed – month, year-to-date, previous-year columns and growth rates – with the page URL. |
-| [`data/processed/inbound_monthly_published.csv`](data/processed/inbound_monthly_published.csv) | One row per period, both statistical bases where available, with the source of each value. |
-| [`data/processed/inbound_11_periods.csv`](data/processed/inbound_11_periods.csv) | The modelling series: 11 periods a year, harmonised to one basis, visitors per day. |
+- [`data/raw/reports.csv`](data/raw/reports.csv): one row per published page
+  (Jan 2015 - Oct 2026), with the total row as printed (month, year-to-date,
+  last year's figures, growth rates) and the page URL.
+- [`data/processed/inbound_monthly_published.csv`](data/processed/inbound_monthly_published.csv):
+  one row per period, with the source of every value.
+- [`data/processed/inbound_11_periods.csv`](data/processed/inbound_11_periods.csv):
+  the series the model uses.
 
-`python -m bjtourism.data` (from `src/`) rebuilds the processed files and fails if a check
-fails. Every month value is checked against the change in the year-to-date total, against
-the same figure printed in the next year's report, and the yearly sums against the
-published annual totals.
+Running `python -m bjtourism.data` (from `src/`) rebuilds the processed files.
+It checks that every month adds up with the year-to-date total and matches the
+same number printed in the next year's report, and stops if something doesn't.
 
-Things the source does that the model has to respect:
+A few things about this data that the original project missed:
 
-* **January and February are one figure until 2024**, so the series has 11 periods a year
-  and the seasonal period is 11, not 12. From 2025 the two months are added together.
-* **The definition changed in June 2024.** Until May 2024 the tables count *overnight*
-  inbound visitors (入境过夜游); from June 2024 all inbound visitors (入境游), and the whole of
-  2024 was restated. The restated figures are the old ones × 1.17647 in every month that can
-  be compared, so older data are rescaled by that factor.
-* **Three inconsistencies in the 2021 reports** (October–December): the 2022 reports print
-  different comparison figures, and the December 2021 month value does not match the
-  year total. They are documented in `data.KNOWN_ISSUES`; all three are inside the COVID
-  window, which the models do not use.
+- **January and February are reported together until 2024.** So there are only
+  11 data points per year and the seasonal period has to be 11, not 12. For
+  2025 onwards the two months are added together to match.
+- **The definition changed in June 2024.** Before that the tables count only
+  overnight visitors (入境过夜游); from June 2024 they count all inbound
+  visitors (入境游), and 2024 was restated. The new numbers are the old ones
+  x 1.17647 in every month where both exist, so the older data is scaled by
+  that factor.
+- **The 2021 reports have a few mistakes** (October-December don't match
+  between reports, and the December figure doesn't match the year total).
+  They're listed in `data.KNOWN_ISSUES`. They're all in the COVID period, which
+  the model doesn't use anyway.
 
 ## What changed from the original
 
-| Original | Problem | Now |
-|---|---|---|
-| Seasonal period 12 | Jan–Feb is one row, so a year has 11 rows | period 11 |
-| COVID rows deleted, 2019-12 joined to 2024 | breaks the seasonal phase at the join | COVID kept as missing values; the Kalman filter skips them |
-| Grid search scored against the last 12 training points | selection rewarded nothing real | AIC on training data only |
-| Accuracy measured on training data | not an out-of-sample error | tested on 2025 and 2026 actuals, plus a rolling backtest |
-| 2024 mixed two statistical bases | a false 18% jump in June 2024 | one basis throughout |
-| Raw counts, constraints switched off | symmetric, very wide intervals; growth treated as additive | log visitors per day |
-| Missing import, `fillna(inplace=True)` no-op, no date frequency | ran only thanks to earlier session state; current statsmodels refuses it | a tested package, CI |
-| Slides cite a Kaggle 1995–2021 training set | the code never used it | one documented source |
+- Seasonal period 12 -> 11, because Jan-Feb is one data point.
+- The original deleted the COVID rows and glued Dec 2019 straight onto 2024,
+  which shifts the seasons. Now those years are kept as missing values and the
+  Kalman filter just skips them.
+- The grid search scored models against the last 12 training points, which
+  doesn't measure anything real. Now the order is chosen by AIC on training
+  data only.
+- The accuracy was measured on training data. Now it's tested on 2025 and 2026
+  data the model never saw, plus a rolling backtest.
+- 2024 mixed the old and new definitions, which made a fake 18% jump in June
+  2024. Everything is on one basis now.
+- Raw counts with the stationarity constraints turned off gave very wide,
+  symmetric intervals. Now it models log visitors per day.
+- The notebook only ran because of leftover session state (missing
+  `import itertools`, a `fillna(inplace=True)` that did nothing, dates without
+  a frequency, which newer statsmodels rejects). Now the code is a small
+  package with tests.
+- The slides mention a Kaggle 1995-2021 training set that the code never
+  actually used. Now there's one documented data source.
 
-## Repository
+## Repo layout
 
 ```
-data/raw/            official figures, one row per report page
-data/processed/      built series (generated)
-src/bjtourism/       data.py (build + checks), models.py (models, backtest), plots.py
-notebooks/           forecast.ipynb – the full analysis (forecast.py is the same notebook as a script)
-reports/             figures and forecast.csv
-original/            the competition notebook as submitted, and an early experiment
-slides/              the competition presentation (PDF)
-tests/               data checks and model tests
+data/raw/          official figures, one row per report page
+data/processed/    built series (generated)
+src/bjtourism/     data.py (build + checks), models.py (models, backtest), plots.py
+notebooks/         forecast.ipynb: the full analysis (forecast.py is the same as a script)
+reports/           figures and forecast.csv
+original/          the competition notebook and an early experiment
+slides/            the competition slides (PDF)
+tests/             data checks and model tests
 ```
 
-## Run it
+## Running it
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                      # data checks + model tests
+python -m pytest -q
 jupyter notebook notebooks/forecast.ipynb
 ```
 
 ## Team
 
 Team 携手共进步: 赖整义, 林榅培 (Nick Bryan Anthony Wijaya), 周唱孝, 丁亮升.
-The rebuild of the data and models in this repository was done after the competition.
+The rebuild in this repo was done after the competition.
